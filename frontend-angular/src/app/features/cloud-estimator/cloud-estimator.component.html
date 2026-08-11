@@ -1,0 +1,538 @@
+<div class="cloud-estimator-container">
+  
+  <!-- Loading State -->
+  <div class="loader-overlay" *ngIf="isLoading()">
+    <div class="spinner-container">
+      <div class="estimator-spinner"></div>
+      <p class="loader-text" *ngIf="isDetecting()">Step 1/2: Detecting cloud infrastructure requirements...</p>
+      <p class="loader-subtext" *ngIf="isDetecting()">Analyzing RFP text, identifying workload types, and mapping services...</p>
+      
+      <p class="loader-text" *ngIf="isFetchingPrices()">Step 2/2: Fetching live prices from provider APIs...</p>
+      <p class="loader-subtext" *ngIf="isFetchingPrices()">Connecting to AWS Price List API & Azure Retail Pricing API...</p>
+    </div>
+  </div>
+
+  <!-- Error State Overlay -->
+  <div class="loader-overlay" *ngIf="error() && !isLoading()">
+    <div class="spinner-container" style="max-width: 450px;">
+      <lucide-icon name="alert-triangle" style="width: 48px; height: 48px; color: #d97706; margin-bottom: 8px; display: inline-block;"></lucide-icon>
+      <p class="loader-text" style="color: #b45309;">AI Cloud Detection Failed</p>
+      <p class="loader-subtext" style="margin-bottom: 16px;">{{ error() }}</p>
+      <button class="btn-primary" (click)="loadEstimate()">
+        <lucide-icon name="refresh-cw"></lucide-icon>
+        <span>Retry Analysis</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content (when loaded) -->
+  <div class="estimator-content" *ngIf="!isLoading() && !error()">
+    
+    <!-- Title & Subtext Row -->
+    <div class="header-row">
+      <div class="title-area">
+        <h1>Cloud Cost Estimator</h1>
+        <p class="subtext">
+          AI-recommended services for deploying this application on AWS and Azure, with real-time pricing from official APIs.
+        </p>
+      </div>
+      <div class="action-area">
+        <button class="btn-ghost refresh-btn" (click)="recalculate()" [disabled]="isPricingLoading()" title="Recalculate Live Prices">
+          <lucide-icon name="refresh-cw" [class.spin-anim]="isPricingLoading()"></lucide-icon>
+          <span>Recalculate</span>
+        </button>
+        <button class="btn-primary save-btn" (click)="saveEstimate()">
+          <lucide-icon name="save"></lucide-icon>
+          <span>Save Estimate</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Warnings / Errors -->
+    <div class="warning-banner" *ngIf="hasApiError()">
+      <lucide-icon name="alert-triangle"></lucide-icon>
+      <span class="warning-message">Could not fetch live pricing for some services. Showing cached estimated values.</span>
+      <button class="retry-link" (click)="recalculate()">Retry Live Connection</button>
+    </div>
+
+    <!-- Top Navigation Toolbar -->
+    <div class="toolbar-row">
+      <!-- Left: Provider Tabs -->
+      <div class="provider-tabs">
+        <button 
+          class="tab-btn" 
+          [class.active]="activeProvider() === 'compare'" 
+          (click)="toggleProvider('compare')">
+          <lucide-icon name="scale"></lucide-icon>
+          <span>Compare Both</span>
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeProvider() === 'aws'" 
+          (click)="toggleProvider('aws')">
+          <span class="provider-icon orange">☁</span>
+          <span>AWS View</span>
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeProvider() === 'azure'" 
+          (click)="toggleProvider('azure')">
+          <span class="provider-icon blue">🔷</span>
+          <span>Azure View</span>
+        </button>
+      </div>
+
+      <!-- Right: Environment profile preset pills (Only shown in provider views) -->
+      <div class="profile-pills" *ngIf="activeProvider() !== 'compare'">
+        <span class="pills-label">Environment:</span>
+        <div class="pills-group">
+          <button 
+            class="pill-btn" 
+            [class.active]="deploymentProfile() === 'development'"
+            (click)="setProfile('development')">
+            Development
+          </button>
+          <button 
+            class="pill-btn" 
+            [class.active]="deploymentProfile() === 'staging'"
+            (click)="setProfile('staging')">
+            Staging
+          </button>
+          <button 
+            class="pill-btn" 
+            [class.active]="deploymentProfile() === 'production'"
+            (click)="setProfile('production')">
+            Production
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== COMPARE BOTH TAB ==================== -->
+    <div class="comparison-tab-view animate-fade-in" *ngIf="activeProvider() === 'compare'">
+      
+      <!-- Top Overview summary cards -->
+      <div class="compare-cards-row">
+        <!-- AWS Card -->
+        <div class="compare-summary-card aws-border">
+          <div class="card-top">
+            <span class="provider-title"><span class="provider-icon orange">☁</span> Amazon Web Services</span>
+            <span class="services-badge orange-bg">{{ awsServices().length }} Services</span>
+          </div>
+          <div class="cost-value">${{ awsTotal() | number:'1.2-2' }} <span class="period">/ mo</span></div>
+          <div class="annual-cost">Annual Estimate: ~${{ awsAnnual() | number:'1.0-0' }} / yr</div>
+        </div>
+
+        <!-- Azure Card -->
+        <div class="compare-summary-card azure-border">
+          <div class="card-top">
+            <span class="provider-title"><span class="provider-icon blue">🔷</span> Microsoft Azure</span>
+            <span class="services-badge azure-bg">{{ azureServices().length }} Services</span>
+          </div>
+          <div class="cost-value">${{ azureTotal() | number:'1.2-2' }} <span class="period">/ mo</span></div>
+          <div class="annual-cost">Annual Estimate: ~${{ azureAnnual() | number:'1.0-0' }} / yr</div>
+        </div>
+      </div>
+
+      <!-- Winner Banner -->
+      <div class="winner-alert-banner" [class]="winnerBannerClass()">
+        <div class="winner-content">
+          <span class="winner-icon" *ngIf="winnerBannerClass() === 'azure-win'">🔷</span>
+          <span class="winner-icon" *ngIf="winnerBannerClass() === 'aws-win'">☁</span>
+          <span class="winner-icon" *ngIf="winnerBannerClass() === 'neutral-win'">⚖</span>
+          <span class="winner-text">
+            <strong>{{ winnerBannerText() }}</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Category Breakdown Pure CSS Chart -->
+      <div class="chart-section card">
+        <h3 class="section-title">Cost Breakdown by Category</h3>
+        <div class="chart-body">
+          <div class="chart-row" *ngFor="let cat of categoryCosts()">
+            <div class="category-name">{{ cat.category }}</div>
+            <div class="bars-container">
+              <!-- AWS Bar -->
+              <div class="bar-wrapper" *ngIf="cat.awsCost > 0">
+                <div class="bar aws-bar" [style.width.%]="(cat.awsCost / maxCategoryCost()) * 100"></div>
+                <span class="bar-value">${{ cat.awsCost | number:'1.0-0' }}</span>
+              </div>
+              <div class="no-cost-spacer" *ngIf="cat.awsCost === 0"></div>
+              
+              <!-- Azure Bar -->
+              <div class="bar-wrapper" *ngIf="cat.azureCost > 0">
+                <div class="bar azure-bar" [style.width.%]="(cat.azureCost / maxCategoryCost()) * 100"></div>
+                <span class="bar-value">${{ cat.azureCost | number:'1.0-0' }}</span>
+              </div>
+              <div class="no-cost-spacer" *ngIf="cat.azureCost === 0"></div>
+            </div>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><span class="legend-dot aws-orange"></span> AWS Category Cost</div>
+          <div class="legend-item"><span class="legend-dot azure-blue"></span> Azure Category Cost</div>
+        </div>
+      </div>
+
+      <!-- Detailed Comparison Table -->
+      <div class="table-section card overflow-x-auto">
+        <h3 class="section-title">Equivalent Services Comparison</h3>
+        <table class="estimator-table">
+          <thead>
+            <tr>
+              <th style="width: 15%">Category</th>
+              <th style="width: 32%">AWS Recommended Service</th>
+              <th style="width: 13%">AWS Cost</th>
+              <th style="width: 32%">Azure Recommended Service</th>
+              <th style="width: 13%">Azure Cost</th>
+              <th style="width: 10%">Cheaper</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let pair of comparisonPairs()">
+              <td class="cat-cell"><span class="cat-badge" [class]="getCategoryBadgeClass(pair.category)">{{ pair.category }}</span></td>
+              <td class="service-name-cell">{{ pair.awsName }}</td>
+              <td class="cost-cell font-mono">${{ pair.awsCost | number:'1.2-2' }}</td>
+              <td class="service-name-cell">{{ pair.azureName }}</td>
+              <td class="cost-cell font-mono">${{ pair.azureCost | number:'1.2-2' }}</td>
+              <td class="winner-cell">
+                <span class="winner-badge aws" *ngIf="pair.winner === 'aws'">✓ AWS</span>
+                <span class="winner-badge azure" *ngIf="pair.winner === 'azure'">✓ Azure</span>
+                <span class="winner-badge equal" *ngIf="pair.winner === 'equal'">Equal</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- AI Recommendation Box -->
+      <div class="recommendation-card" *ngIf="pricingData()?.recommendation">
+        <div class="card-header">
+          <lucide-icon name="cpu" class="ai-spark-icon"></lucide-icon>
+          <h3>AI Architecture Recommendation</h3>
+        </div>
+        <p class="recommendation-text">{{ pricingData()?.recommendation }}</p>
+      </div>
+
+    </div>
+
+    <!-- ==================== AWS VIEW TAB ==================== -->
+    <div class="provider-tab-view aws-theme animate-fade-in" *ngIf="activeProvider() === 'aws'">
+      
+      <!-- Big Header Card -->
+      <div class="gradient-header-card aws-header-bg">
+        <div class="header-left">
+          <span class="aws-logo-svg">☁</span>
+          <div class="header-info">
+            <h2>Amazon Web Services</h2>
+            <p class="update-sub">Prices updated live from AWS Billing API</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <span class="cost-label">Estimated Monthly Cost</span>
+          <span class="cost-number">${{ awsTotal() | number:'1.0-0' }} <span class="mo">/ mo</span></span>
+          <span class="annual-sub">Annual: ~${{ awsAnnual() | number:'1.0-0' }} / year</span>
+        </div>
+      </div>
+
+      <!-- Services Table -->
+      <div class="table-section card overflow-x-auto">
+        <div class="table-header-toolbar">
+          <h3>AWS Recommended Resources</h3>
+          <button class="btn-ghost btn-sm" (click)="openAddModal('aws')">
+            <lucide-icon name="plus"></lucide-icon>
+            <span>Add Service</span>
+          </button>
+        </div>
+        
+        <table class="estimator-table">
+          <thead>
+            <tr>
+              <th style="width: 20%">Service</th>
+              <th style="width: 12%">Category</th>
+              <th style="width: 25%">Deployment Purpose</th>
+              <th style="width: 15%">Tier/Config</th>
+              <th style="width: 12%">Qty</th>
+              <th style="width: 11%">Unit Price</th>
+              <th style="width: 12%">Monthly Cost</th>
+              <th style="width: 8%">Adjust</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of awsServices()" [class.removed-row]="s.isRemoved">
+              
+              <!-- Strikethrough / Undo Overlay for 5s removal -->
+              <td colspan="8" *ngIf="s.isRemoved" class="removed-overlay-cell">
+                <div class="removed-notification">
+                  <span class="removed-msg">"{{ s.service_name }}" removed from estimate.</span>
+                  <button class="btn-undo" (click)="undoRemove(s, 'aws')">
+                    <lucide-icon name="rotate-ccw"></lucide-icon>
+                    <span>Undo</span>
+                  </button>
+                </div>
+              </td>
+
+              <!-- Regular Row Content -->
+              <td *ngIf="!s.isRemoved" class="font-bold service-name-column">
+                <span class="provider-bullet orange">•</span> {{ s.service_name }}
+              </td>
+              <td *ngIf="!s.isRemoved">
+                <span class="cat-badge" [class]="getCategoryBadgeClass(s.category)">{{ s.category }}</span>
+              </td>
+              <td *ngIf="!s.isRemoved" class="purpose-cell">{{ s.purpose }}</td>
+              <td *ngIf="!s.isRemoved" class="tier-cell">
+                <span class="tier-name">{{ s.recommended_tier }}</span>
+                <span class="cached-warning" *ngIf="s.price_source === 'cached'" title="Could not retrieve live price. Using cached estimate.">
+                  ⚠ Estimated
+                </span>
+              </td>
+              <td *ngIf="!s.isRemoved" class="stepper-cell">
+                <div class="stepper-control" *ngIf="s.adjustable">
+                  <button class="step-btn" (click)="changeQuantity(s, -1, 'aws')" [disabled]="s.quantity <= s.min">-</button>
+                  <span class="step-value">{{ s.quantity }}</span>
+                  <button class="step-btn" (click)="changeQuantity(s, 1, 'aws')" [disabled]="s.quantity >= s.max">+</button>
+                </div>
+                <div class="fixed-qty font-mono" *ngIf="!s.adjustable">
+                  {{ s.quantity }}
+                </div>
+                <span class="qty-unit">{{ s.unit }}</span>
+              </td>
+              <td *ngIf="!s.isRemoved" class="font-mono text-right">
+                ${{ s.unit_price | number:'1.2-2' }}
+              </td>
+              <td *ngIf="!s.isRemoved" class="font-mono text-right font-bold">
+                ${{ (s.unit_price ?? 0) * s.quantity | number:'1.2-2' }}
+              </td>
+              <td *ngIf="!s.isRemoved" class="actions-cell">
+                <div class="actions-group">
+                  <!-- Tier Dropdown Gear Icon -->
+                  <div class="dropdown-trigger-wrapper">
+                    <button class="btn-icon-sm" (click)="openTierDropdown($event, s, 'aws')" title="Change Service Tier">
+                      <lucide-icon name="settings"></lucide-icon>
+                    </button>
+                    <!-- Dropdown Portal -->
+                    <div class="tier-select-dropdown" *ngIf="activeTierDropdown()?.serviceId === s.id && activeTierDropdown()?.provider === 'aws'">
+                      <div class="dropdown-title">Select Service Tier</div>
+                      <div class="dropdown-options">
+                        <button 
+                          class="dropdown-opt" 
+                          *ngFor="let tier of getTiersList(s, 'aws')"
+                          [class.selected]="tier.name === s.recommended_tier"
+                          (click)="selectTier(s, tier.name, tier.price_per_month, 'aws')">
+                          <span class="tier-opt-name">{{ tier.name }}</span>
+                          <span class="tier-opt-price">${{ tier.price_per_month }}/mo</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Trash Icon -->
+                  <button class="btn-icon-sm trash-btn" (click)="removeService(s, 'aws')" title="Remove Service">
+                    <lucide-icon name="trash-2"></lucide-icon>
+                  </button>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Table Footer -->
+            <tr class="table-total-row">
+              <td colspan="6" class="text-left font-bold">Total Estimated Monthly Infrastructure Cost</td>
+              <td class="font-mono text-right font-bold total-number">${{ awsTotal() | number:'1.2-2' }}</td>
+              <td></td>
+            </tr>
+            <tr class="table-annual-row">
+              <td colspan="6" class="text-left font-bold text-muted">Total Estimated Annual Cost</td>
+              <td class="font-mono text-right text-muted">${{ awsAnnual() | number:'1.2-2' }}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- ==================== AZURE VIEW TAB ==================== -->
+    <div class="provider-tab-view azure-theme animate-fade-in" *ngIf="activeProvider() === 'azure'">
+      
+      <!-- Big Header Card -->
+      <div class="gradient-header-card azure-header-bg">
+        <div class="header-left">
+          <span class="azure-logo-svg">🔷</span>
+          <div class="header-info">
+            <h2>Microsoft Azure</h2>
+            <p class="update-sub">Prices updated live from Azure Retail Pricing API</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <span class="cost-label">Estimated Monthly Cost</span>
+          <span class="cost-number">${{ azureTotal() | number:'1.0-0' }} <span class="mo">/ mo</span></span>
+          <span class="annual-sub">Annual: ~${{ azureAnnual() | number:'1.0-0' }} / year</span>
+        </div>
+      </div>
+
+      <!-- Services Table -->
+      <div class="table-section card overflow-x-auto">
+        <div class="table-header-toolbar">
+          <h3>Azure Recommended Resources</h3>
+          <button class="btn-ghost btn-sm" (click)="openAddModal('azure')">
+            <lucide-icon name="plus"></lucide-icon>
+            <span>Add Service</span>
+          </button>
+        </div>
+        
+        <table class="estimator-table">
+          <thead>
+            <tr>
+              <th style="width: 20%">Service</th>
+              <th style="width: 12%">Category</th>
+              <th style="width: 25%">Deployment Purpose</th>
+              <th style="width: 15%">Tier/Config</th>
+              <th style="width: 12%">Qty</th>
+              <th style="width: 11%">Unit Price</th>
+              <th style="width: 12%">Monthly Cost</th>
+              <th style="width: 8%">Adjust</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of azureServices()" [class.removed-row]="s.isRemoved">
+              
+              <!-- Strikethrough / Undo Overlay for 5s removal -->
+              <td colspan="8" *ngIf="s.isRemoved" class="removed-overlay-cell">
+                <div class="removed-notification">
+                  <span class="removed-msg">"{{ s.service_name }}" removed from estimate.</span>
+                  <button class="btn-undo" (click)="undoRemove(s, 'azure')">
+                    <lucide-icon name="rotate-ccw"></lucide-icon>
+                    <span>Undo</span>
+                  </button>
+                </div>
+              </td>
+
+              <!-- Regular Row Content -->
+              <td *ngIf="!s.isRemoved" class="font-bold service-name-column">
+                <span class="provider-bullet blue">•</span> {{ s.service_name }}
+              </td>
+              <td *ngIf="!s.isRemoved">
+                <span class="cat-badge" [class]="getCategoryBadgeClass(s.category)">{{ s.category }}</span>
+              </td>
+              <td *ngIf="!s.isRemoved" class="purpose-cell">{{ s.purpose }}</td>
+              <td *ngIf="!s.isRemoved" class="tier-cell">
+                <span class="tier-name">{{ s.recommended_tier }}</span>
+                <span class="cached-warning" *ngIf="s.price_source === 'cached'" title="Could not retrieve live price. Using cached estimate.">
+                  ⚠ Estimated
+                </span>
+              </td>
+              <td *ngIf="!s.isRemoved" class="stepper-cell">
+                <div class="stepper-control" *ngIf="s.adjustable">
+                  <button class="step-btn" (click)="changeQuantity(s, -1, 'azure')" [disabled]="s.quantity <= s.min">-</button>
+                  <span class="step-value">{{ s.quantity }}</span>
+                  <button class="step-btn" (click)="changeQuantity(s, 1, 'azure')" [disabled]="s.quantity >= s.max">+</button>
+                </div>
+                <div class="fixed-qty font-mono" *ngIf="!s.adjustable">
+                  {{ s.quantity }}
+                </div>
+                <span class="qty-unit">{{ s.unit }}</span>
+              </td>
+              <td *ngIf="!s.isRemoved" class="font-mono text-right">
+                ${{ s.unit_price | number:'1.2-2' }}
+              </td>
+              <td *ngIf="!s.isRemoved" class="font-mono text-right font-bold">
+                ${{ (s.unit_price ?? 0) * s.quantity | number:'1.2-2' }}
+              </td>
+              <td *ngIf="!s.isRemoved" class="actions-cell">
+                <div class="actions-group">
+                  <!-- Tier Dropdown Gear Icon -->
+                  <div class="dropdown-trigger-wrapper">
+                    <button class="btn-icon-sm" (click)="openTierDropdown($event, s, 'azure')" title="Change Service Tier">
+                      <lucide-icon name="settings"></lucide-icon>
+                    </button>
+                    <!-- Dropdown Portal -->
+                    <div class="tier-select-dropdown" *ngIf="activeTierDropdown()?.serviceId === s.id && activeTierDropdown()?.provider === 'azure'">
+                      <div class="dropdown-title">Select Service Tier</div>
+                      <div class="dropdown-options">
+                        <button 
+                          class="dropdown-opt" 
+                          *ngFor="let tier of getTiersList(s, 'azure')"
+                          [class.selected]="tier.name === s.recommended_tier"
+                          (click)="selectTier(s, tier.name, tier.price_per_month, 'azure')">
+                          <span class="tier-opt-name">{{ tier.name }}</span>
+                          <span class="tier-opt-price">${{ tier.price_per_month }}/mo</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Trash Icon -->
+                  <button class="btn-icon-sm trash-btn" (click)="removeService(s, 'azure')" title="Remove Service">
+                    <lucide-icon name="trash-2"></lucide-icon>
+                  </button>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Table Footer -->
+            <tr class="table-total-row">
+              <td colspan="6" class="text-left font-bold">Total Estimated Monthly Infrastructure Cost</td>
+              <td class="font-mono text-right font-bold total-number">${{ azureTotal() | number:'1.2-2' }}</td>
+              <td></td>
+            </tr>
+            <tr class="table-annual-row">
+              <td colspan="6" class="text-left font-bold text-muted">Total Estimated Annual Cost</td>
+              <td class="font-mono text-right text-muted">${{ azureAnnual() | number:'1.2-2' }}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Add Custom Service Drawer/Modal -->
+  <div class="modal-overlay" *ngIf="isAddModalOpen" (click)="closeAddModal()">
+    <div class="add-service-modal animate-slide-up" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Add Custom Service ({{ addModalProvider === 'aws' ? 'AWS' : 'Azure' }})</h3>
+        <button class="close-btn-icon" (click)="closeAddModal()">
+          <lucide-icon name="x"></lucide-icon>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Search input -->
+        <div class="search-box-wrapper">
+          <lucide-icon name="search" class="search-icon"></lucide-icon>
+          <input 
+            type="text" 
+            class="modal-search-input" 
+            [(ngModel)]="searchQuery" 
+            placeholder="Search service catalog by name, category, or purpose...">
+        </div>
+
+        <!-- Catalog items list -->
+        <div class="catalog-list">
+          <div 
+            class="catalog-item-card" 
+            *ngFor="let item of getFilteredCatalog()" 
+            (click)="addCustomService(item)">
+            <div class="item-header">
+              <span class="item-name">{{ item.service_name }}</span>
+              <span class="cat-badge" [class]="getCategoryBadgeClass(item.category)">{{ item.category }}</span>
+            </div>
+            <p class="item-purpose">{{ item.purpose }}</p>
+            <div class="item-details">
+              <span class="detail-label">Default config:</span>
+              <span class="detail-val font-mono">{{ item.default_tier }}</span>
+            </div>
+          </div>
+          <div class="no-results-state" *ngIf="getFilteredCatalog().length === 0">
+            <lucide-icon name="alert-circle" class="no-results-icon"></lucide-icon>
+            <p>No matching services found in our static catalog.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>

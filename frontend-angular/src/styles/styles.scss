@@ -1,0 +1,129 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap');
+
+// Import SCSS partials
+@import 'variables';
+@import 'typography';
+@import 'components';
+@import 'animations';
+
+// Additional global settings
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+
+app-root, app-shell {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+// Custom scrollbar
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-text-muted);
+  border-radius: var(--radius-full);
+  
+  &:hover {
+    background: var(--color-primary);
+  }
+}
+
+/* ==========================================================================
+   GLOBAL MOBILE RESPONSIVE RULES (< 768px)
+   ========================================================================== */
+@media (max-width: 767px) {
+  body {
+    overflow-x: hidden !important;
+  }
+  
+  input, select, textarea {
+    font-size: 16px !important; /* Prevents iOS auto-zoom on focus */
+  }
+
+  /* WCAG interactive touch target size minimum height 44px */
+  button, 
+  input, 
+  select, 
+  textarea,
+  .btn-primary, 
+  .btn-ghost, 
+  .btn-secondary, 
+  .input-field,
+  .mobile-tab,
+  .mobile-overlay-link,
+  .tab-toggle-btn,
+  .action-icon-btn,
+  .sub-nav-item,
+  .choice-card,
+  .yesno-card,
+  .password-toggle-btn {
+    min-height: 44px !important;
+    box-sizing: border-box;
+  }
+
+  /* Remove horizontal padding > 16px on mobile containers */
+  .section-container,
+  .dashboard-container,
+  .page-content,
+  .wizard-page,
+  .editor-page,
+  .settings-page-wrapper,
+  .settings-content-area {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  /* Ensure minimum font size of 13px anywhere in the app */
+  span, 
+  small, 
+  p, 
+  a, 
+  button, 
+  label, 
+  td, 
+  th,
+  .soon-badge, 
+  .mobile-tab-label, 
+  .progress-time, 
+  .progress-text, 
+  .confidence-mini-tag, 
+  .date-card-label, 
+  .copyright, 
+  .trust-line, 
+  .user-role, 
+  .logo-subtext {
+    font-size: 13px; /* Default minimum */
+  }
+
+  /* Explicit overrides for elements that have font-size < 13px in components */
+  .mobile-tab-label,
+  .soon-badge,
+  .badge,
+  .progress-text,
+  .progress-info,
+  .progress-time,
+  .confidence-mini-tag,
+  .date-card-label,
+  .card-date,
+  .logo-subtext,
+  .user-role,
+  .bc-sep,
+  .rotated-text,
+  .clipboard-tooltip {
+    font-size: 13px !important;
+  }
+}
+

@@ -1,0 +1,11 @@
+{
+  "ignore": [
+    "sessions/*",
+    "uploads/*",
+    "frontend/*",
+    "*.pdf",
+    "*.docx",
+    "*.png",
+    "*.jpg"
+  ]
+}

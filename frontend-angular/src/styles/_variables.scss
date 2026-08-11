@@ -1,0 +1,73 @@
+:root {
+  // Colors — Dark Mode (default)
+  --color-bg-primary: #0F0F13;
+  --color-bg-surface: #1A1A24;
+  --color-bg-card: #22223A;
+  --color-bg-hover: rgba(255, 255, 255, 0.04);
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+
+  // Brand
+  --color-primary: #6366F1;
+  --color-primary-hover: #4F46E5;
+  --color-primary-light: rgba(99, 102, 241, 0.12);
+  --color-accent: #8B5CF6;
+
+  // Text
+  --color-text-primary: #F1F0FF;
+  --color-text-secondary: #9B9BB4;
+  --color-text-muted: #5C5C7A;
+
+  // Compatibility aliases
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --bg-input: rgba(255, 255, 255, 0.03);
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  // Semantic
+  --color-success: #10B981;
+  --color-success-light: rgba(16, 185, 129, 0.12);
+  --color-warning: #F59E0B;
+  --color-warning-light: rgba(245, 158, 11, 0.12);
+  --color-error: #EF4444;
+  --color-error-light: rgba(239, 68, 68, 0.12);
+  --color-info: #3B82F6;
+  --color-info-light: rgba(59, 130, 246, 0.12);
+
+  // Border radius
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  // Shadows
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 24px rgba(99, 102, 241, 0.25);
+}
+
+// Light Mode overrides
+[data-theme="light"] {
+  --color-bg-primary: #F8F8FF;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-card: #F1F0FF;
+  --color-bg-hover: rgba(0, 0, 0, 0.04);
+  --color-border: rgba(0, 0, 0, 0.08);
+  --color-border-strong: rgba(0, 0, 0, 0.16);
+  --color-text-primary: #1A1A2E;
+  --color-text-secondary: #4A4A6A;
+  --color-text-muted: #8888AA;
+  --bg-input: rgba(0, 0, 0, 0.02);
+}
+
+// Spacing (SCSS variables)
+$space-xs: 4px;
+$space-sm: 8px;
+$space-md: 16px;
+$space-lg: 24px;
+$space-xl: 32px;
+$space-2xl: 48px;
+$space-3xl: 64px;

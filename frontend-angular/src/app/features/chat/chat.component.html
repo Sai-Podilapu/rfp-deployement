@@ -1,0 +1,207 @@
+<div class="chat-page">
+
+  <!-- LEFT SIDEBAR: Conversation History -->
+  <aside class="chat-sidebar" [class.collapsed]="!isSidebarOpen()">
+    
+    <div class="chat-sidebar-header">
+      <div class="chat-sidebar-title">
+        <lucide-icon name="message-square" [size]="18"></lucide-icon>
+        <span>Prism AI</span>
+      </div>
+      <button class="new-chat-btn" (click)="newChat()">
+        <lucide-icon name="plus" [size]="16"></lucide-icon>
+        New Chat
+      </button>
+    </div>
+
+    <div class="chat-sidebar-search">
+      <lucide-icon name="search" [size]="14"></lucide-icon>
+      <input type="text" placeholder="Search conversations..." 
+             class="search-input" [(ngModel)]="searchQuery" />
+    </div>
+
+    <div class="conversations-list">
+      <div class="conversations-section-label">Recent</div>
+      
+      @for (conv of filteredConversations(); track conv.id) {
+        <div class="conversation-item"
+             [class.active]="conv.id === currentConversationId()"
+             (click)="selectConversation(conv.id)">
+          <div class="conv-icon">
+            <lucide-icon name="message-circle" [size]="14"></lucide-icon>
+          </div>
+          <div class="conv-content">
+            <div class="conv-title">{{ conv.title }}</div>
+            <div class="conv-preview">{{ conv.last_message }}</div>
+          </div>
+          <button class="conv-delete" (click)="deleteConversation(conv.id, $event)">
+            <lucide-icon name="x" [size]="12"></lucide-icon>
+          </button>
+        </div>
+      }
+
+      @if (conversations().length === 0) {
+        <div class="empty-conversations">
+          <lucide-icon name="message-square" [size]="32"></lucide-icon>
+          <p>No conversations yet</p>
+        </div>
+      }
+    </div>
+
+    <div class="chat-sidebar-footer">
+      <div class="ai-model-badge">
+        <div class="model-dot"></div>
+        <span>GPT-4o · Azure OpenAI</span>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- MAIN CHAT AREA -->
+  <main class="chat-main">
+
+    <!-- CHAT HEADER -->
+    <div class="chat-header">
+      <button class="sidebar-toggle" (click)="isSidebarOpen.update(v => !v)">
+        <lucide-icon name="panel-left" [size]="18"></lucide-icon>
+      </button>
+      <div class="chat-header-info">
+        <div class="chat-header-title">{{ currentTitle() }}</div>
+        <div class="chat-header-subtitle">
+          Prism AI · Powered by Azure OpenAI GPT-4o
+        </div>
+      </div>
+      <div class="chat-header-actions">
+        @if (tokensUsed() > 0) {
+          <div class="token-badge">
+            <lucide-icon name="zap" [size]="12"></lucide-icon>
+            {{ tokensUsed() }} tokens
+          </div>
+        }
+        <button class="btn-ghost btn-sm" (click)="newChat()">
+          <lucide-icon name="plus" [size]="14"></lucide-icon>
+          New Chat
+        </button>
+      </div>
+    </div>
+
+    <!-- MESSAGES AREA -->
+    <div class="messages-container" #messagesContainer>
+
+      <!-- WELCOME SCREEN (empty state) -->
+      @if (messages().length === 0) {
+        <div class="welcome-screen">
+          <div class="welcome-logo">
+            <div class="prism-icon-large">▲</div>
+          </div>
+          <h2 class="welcome-title">Prism AI</h2>
+          <p class="welcome-subtitle">
+            Your intelligent RFP assistant. I have full access to all your<br>
+            proposals, RFP documents, and cloud estimates.
+          </p>
+
+          <div class="capabilities-grid">
+            <div class="capability-card">
+              <lucide-icon name="file-text" [size]="20"></lucide-icon>
+              <span>Analyze RFP documents</span>
+            </div>
+            <div class="capability-card">
+              <lucide-icon name="bar-chart" [size]="20"></lucide-icon>
+              <span>Review proposal sections</span>
+            </div>
+            <div class="capability-card">
+              <lucide-icon name="cloud" [size]="20"></lucide-icon>
+              <span>Compare cloud costs</span>
+            </div>
+            <div class="capability-card">
+              <lucide-icon name="search" [size]="20"></lucide-icon>
+              <span>Find requirements</span>
+            </div>
+          </div>
+
+          <div class="suggestions-label">Try asking:</div>
+          <div class="suggestions-grid">
+            @for (suggestion of suggestions(); track suggestion) {
+              <button class="suggestion-chip" (click)="sendMessage(suggestion)">
+                {{ suggestion }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- MESSAGE LIST -->
+      @for (msg of messages(); track $index) {
+        <div class="message-wrapper" [class.user-message]="msg.role === 'user'"
+             [class.assistant-message]="msg.role === 'assistant'">
+
+          @if (msg.role === 'assistant') {
+            <div class="message-avatar assistant-avatar">
+              <span>▲</span>
+            </div>
+          }
+
+          <div class="message-bubble" [class.error-bubble]="msg['isError']">
+            @if (msg['isLoading']) {
+              <div class="typing-indicator">
+                <span></span><span></span><span></span>
+              </div>
+            } @else {
+              <div class="message-content" [innerHTML]="formatMessage(msg.content)"></div>
+            }
+          </div>
+
+          @if (msg.role === 'user') {
+            <div class="message-avatar user-avatar">
+              VA
+            </div>
+          }
+
+        </div>
+      }
+
+    </div>
+
+    <!-- SUGGESTIONS BAR (shows when there are messages) -->
+    @if (messages().length > 0 && messages().length < 4) {
+      <div class="quick-suggestions">
+        @for (s of suggestions().slice(0,4); track s) {
+          <button class="quick-chip" (click)="sendMessage(s)">{{ s }}</button>
+        }
+      </div>
+    }
+
+    <!-- INPUT AREA -->
+    <div class="chat-input-area">
+      <div class="input-wrapper">
+        <textarea
+          class="chat-textarea"
+          [(ngModel)]="inputMessage"
+          (keydown)="onKeyDown($event)"
+          placeholder="Ask anything about your RFPs and proposals..."
+          rows="1"
+          [disabled]="isLoading()"
+          (input)="autoResize($event)">
+        </textarea>
+        <div class="input-actions">
+          <div class="input-hint">Press Enter to send · Shift+Enter for new line</div>
+          <button class="send-btn"
+                  [disabled]="!inputMessage().trim() || isLoading()"
+                  (click)="sendMessage()">
+            @if (isLoading()) {
+              <div class="send-spinner"></div>
+            } @else {
+              <lucide-icon name="send" [size]="16"></lucide-icon>
+            }
+          </button>
+        </div>
+      </div>
+      <div class="input-footer">
+        <span>Prism AI · RFP Prism by Intertec Systems</span>
+        <span>GPT-4o via Azure OpenAI</span>
+      </div>
+    </div>
+
+  </main>
+
+</div>
